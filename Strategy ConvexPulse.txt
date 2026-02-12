@@ -1,0 +1,493 @@
+Strategy: ConvexPulse – Intraday Gamma Regime Transition System
+1️⃣ SYSTEM OVERVIEW
+Strategy Type
+
+Intraday long-gamma options strategy
+
+Market
+
+NIFTY weekly options (can extend to BANKNIFTY)
+
+Data Frequency
+
+5-minute candles
+
+Execution Window
+
+10:15–13:30 IST
+Hard exit by 14:45 IST
+
+2️⃣ REQUIRED DATA INPUTS
+2.1 Price Data (Underlying)
+
+Timestamp (IST)
+
+Open
+
+High
+
+Low
+
+Close
+
+Volume
+
+Timeframe: 5-minute bars
+
+2.2 Options Data (ATM)
+
+Timestamp
+
+Strike
+
+Expiry
+
+Last traded price
+
+Bid
+
+Ask
+
+Implied Volatility
+
+Gamma
+
+Delta
+
+Must be aligned to same 5-min timestamps.
+
+2.3 Derived Data Required
+
+Log returns
+
+Rolling RV
+
+IV percentile
+
+Gamma percentile
+
+VWAP
+
+Acceleration
+
+Volume Z-score
+
+3️⃣ PARAMETER CONFIGURATION
+timeframe: 5m
+
+gamma_percentile_threshold: 70
+iv_percentile_threshold: 40
+
+rv_short_window: 10
+rv_long_window: 50
+
+accel_z_threshold: 2.0
+vol_accel_z_threshold: 2.0
+force_z_threshold: 1.5
+
+delta_exit_threshold: 0.75
+max_holding_minutes: 90
+time_stop_minutes: 30
+
+max_trades_per_day: 4
+max_daily_loss_pct: 1.5
+risk_per_trade_pct: 0.5
+
+4️⃣ CORE CALCULATIONS
+4.1 Log Returns
+
+For underlying:
+
+𝑟
+𝑡
+=
+𝑙
+𝑛
+(
+𝐶
+𝑡
+/
+𝐶
+𝑡
+−
+1
+)
+r
+t
+	​
+
+=ln(C
+t
+	​
+
+/C
+t−1
+	​
+
+)
+4.2 Realized Volatility (Rolling)
+𝑅
+𝑉
+𝑡
+=
+𝑠
+𝑞
+𝑟
+𝑡
+(
+∑
+𝑖
+=
+𝑡
+−
+𝑁
++
+1
+𝑡
+𝑟
+𝑖
+2
+)
+RV
+t
+	​
+
+=sqrt(
+i=t−N+1
+∑
+t
+	​
+
+r
+i
+2
+	​
+
+)
+
+Compute:
+
+RV_short = rolling_sum(r^2, window=10) ^ 0.5
+RV_long  = rolling_sum(r^2, window=50) ^ 0.5
+
+
+Compression condition:
+
+RV_short < RV_long
+
+4.3 Gamma Percentile
+
+Compute percentile rank over rolling 30-day history of same intraday timestamp.
+
+Condition:
+
+gamma_percentile > 70
+
+4.4 IV Percentile
+
+Compute percentile of ATM IV over rolling 30-day lookback.
+
+Condition:
+
+iv_percentile < 40
+
+4.5 Price Acceleration
+
+Velocity:
+
+𝑣
+𝑡
+=
+𝑟
+𝑡
+v
+t
+	​
+
+=r
+t
+	​
+
+
+Acceleration:
+
+𝑎
+𝑡
+=
+𝑟
+𝑡
+−
+𝑟
+𝑡
+−
+1
+a
+t
+	​
+
+=r
+t
+	​
+
+−r
+t−1
+	​
+
+
+Z-score:
+
+𝑍
+=
+(
+𝑎
+𝑡
+−
+𝑚
+𝑒
+𝑎
+𝑛
+(
+𝑎
+)
+)
+/
+𝑠
+𝑡
+𝑑
+(
+𝑎
+)
+Z=(a
+t
+	​
+
+−mean(a))/std(a)
+
+Condition:
+
+abs(Z) > 2
+
+4.6 Volatility Acceleration
+Δ
+𝑅
+𝑉
+𝑡
+=
+𝑅
+𝑉
+𝑡
+−
+𝑅
+𝑉
+𝑡
+−
+1
+ΔRV
+t
+	​
+
+=RV
+t
+	​
+
+−RV
+t−1
+	​
+
+
+Z-score over rolling 50 values.
+
+Condition:
+
+Z_vol > 2
+
+4.7 Volume Force
+𝐹
+𝑜
+𝑟
+𝑐
+𝑒
+=
+𝑎
+𝑡
+×
+𝑉
+𝑜
+𝑙
+𝑢
+𝑚
+𝑒
+𝑡
+Force=a
+t
+	​
+
+×Volume
+t
+	​
+
+
+Z-score of force.
+
+Condition (optional):
+
+Z_force > 1.5
+
+5️⃣ ENTRY LOGIC
+ENTRY CONDITIONS (ALL MUST PASS)
+time in [10:15, 13:30]
+gamma_percentile > 70
+iv_percentile < 40
+RV_short < RV_long
+(accel_z > 2 OR vol_accel_z > 2)
+
+Direction Decision
+
+If:
+
+accel_z > 2 AND price > VWAP
+→ Buy ATM Call
+
+
+If:
+
+accel_z < -2 AND price < VWAP
+→ Buy ATM Put
+
+
+Else:
+
+No trade
+
+6️⃣ POSITION SIZING
+
+Risk per trade:
+
+capital * risk_per_trade_pct
+
+
+Contracts:
+
+risk_amount / option_price
+
+
+Round down to nearest lot.
+
+7️⃣ EXIT LOGIC
+
+Exit if ANY of:
+
+1. Delta target reached
+abs(option_delta) >= 0.75
+
+2. Time stop
+minutes_in_trade >= 30
+
+3. Hard stop
+minutes_in_trade >= 90
+
+4. Daily cutoff
+current_time >= 14:45
+
+8️⃣ RISK MANAGEMENT
+Daily Loss Guard
+
+If:
+
+daily_pnl <= -1.5% capital
+
+
+→ Stop trading for day.
+
+Trade Limits
+max 4 trades per day
+max 2 simultaneous positions
+
+9️⃣ STATE MACHINE DESIGN
+
+Strategy states:
+
+IDLE
+READY
+IN_POSITION
+COOLDOWN
+HALTED
+
+
+Transitions:
+
+IDLE → READY (when filters pass)
+READY → IN_POSITION (entry trigger)
+IN_POSITION → COOLDOWN (exit)
+COOLDOWN → READY (after 1 bar)
+HALTED (if daily loss hit)
+
+🔟 BACKTESTING REQUIREMENTS
+Must Include:
+
+Slippage model
+
+Bid-ask spread simulation
+
+No lookahead bias
+
+Rolling calculations only
+
+Per-bar decision making
+
+Trade logs
+
+1️⃣1️⃣ OUTPUT METRICS
+
+Track:
+
+Total trades
+
+Win rate
+
+Avg R multiple
+
+Max drawdown
+
+Expectancy
+
+Intraday Sharpe
+
+Skew of returns
+
+Profit factor
+
+1️⃣2️⃣ DATA VALIDATION RULES
+
+Do not use future bars
+
+Ensure RV_long has enough lookback
+
+Ignore first 50 bars of day
+
+No signals before 10:15
+
+1️⃣3️⃣ EDGE CASE HANDLING
+
+Skip day if missing options IV data
+
+Skip trade if option spread > threshold
+
+Skip if underlying gap > 2% at open
+
+Skip if ATM option liquidity below threshold
+
+1️⃣4️⃣ EXECUTION MODEL
+
+Enter at next bar open after signal
+
+Exit at next bar open after exit signal
+
+Use mid-price for backtest realism
+
+1️⃣5️⃣ SYSTEM EXPECTED BEHAVIOR
+Market Condition	Strategy Behavior
+Low volatility	No trades
+Choppy	Small losses
+Trend day	1–2 strong winners
+Expansion day	Large convex payout

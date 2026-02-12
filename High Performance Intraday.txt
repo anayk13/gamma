@@ -1,0 +1,300 @@
+High-Performance Intraday Convexity Strategy for Indian Index Options
+Strategy Name: ConvexPulse – Intraday Gamma Regime Transition System
+1️⃣ Strategy Overview
+Strategy Type:
+
+Intraday Long-Gamma Volatility Expansion Strategy
+
+Core Idea:
+
+ConvexPulse is designed to deploy long-gamma exposure only during statistically rare intraday volatility regime transitions. The strategy identifies compressed, fragile market conditions where convexity is cheap, and enters long ATM options only when acceleration confirms regime release.
+
+This strategy is not an income strategy.
+It is a convexity overlay intended to capture intraday expansion while maintaining controlled losses during quiet periods.
+
+2️⃣ Portfolio Role
+
+ConvexPulse is designed to:
+
+Offset short-vol / theta strategies
+
+Provide convexity during regime transitions
+
+Capture tail-like intraday expansions
+
+Reduce portfolio drawdown during sudden moves
+
+It is NOT designed for:
+
+Daily income
+
+High win-rate trading
+
+Continuous activity
+
+3️⃣ Key Performance Objectives
+Metric	Target
+Win Rate	25–40%
+Risk-to-Reward	1:3 or higher
+Max Intraday Drawdown	< 2% capital
+Portfolio Allocation	1–5% capital
+Trades per Day	0–4
+Holding Period	10–45 minutes
+Max Holding Time	< 90 minutes
+4️⃣ Instruments
+
+NIFTY Weekly Options (Primary)
+
+BANKNIFTY Weekly Options (Secondary)
+
+Only ATM contracts
+
+No naked option selling
+
+No overnight positions
+
+5️⃣ Time Framework
+Data Timeframe:
+
+5-minute candles
+
+Active Trading Window:
+
+10:15 AM – 1:30 PM
+
+No Trade Windows:
+
+9:15 – 9:45 (opening noise)
+
+After 2:30 PM (gamma instability)
+
+All positions closed by 2:45 PM.
+
+6️⃣ Core Strategy Architecture
+
+The strategy consists of 4 structured layers:
+
+Layer 1 — Fragility Detection (Gamma Filter)
+
+Purpose: Ensure convex payoff potential exists.
+
+Condition:
+ATM Gamma Percentile > 70
+
+Meaning:
+Small price movements will cause rapid delta change.
+
+Layer 2 — Compression Detection (Realized Volatility Filter)
+
+Purpose: Ensure the move has NOT already happened.
+
+Calculation:
+
+Log return:
+r_t = ln(P_t / P_{t-1})
+
+Realized Volatility:
+RV = sqrt(sum(r^2))
+
+Windows:
+
+RV_short = 10 bars
+
+RV_long = 50 bars
+
+Condition:
+RV_short < RV_long
+
+Meaning:
+Recent movement is lower than normal → compression phase.
+
+Layer 3 — Cheap Convexity (Implied Volatility Filter)
+
+Purpose: Ensure options are not overpriced.
+
+Condition:
+ATM IV Percentile < 40
+
+Meaning:
+Future movement is not fully priced in.
+
+Layer 4 — Regime Release Trigger (Acceleration)
+
+This determines WHEN to enter.
+
+Trigger A — Price Acceleration
+
+Acceleration:
+a_t = r_t - r_{t-1}
+
+Condition:
+Z-score of acceleration > +2 or < -2
+
+Meaning:
+Speed of price changed abnormally.
+
+Trigger B — Volatility Acceleration
+
+ΔRV = RV_t - RV_{t-1}
+
+Condition:
+Z_vol > 2
+
+Meaning:
+Quiet regime is ending.
+
+Optional Confirmation — Volume Force
+
+Force = Acceleration × Volume
+Force Z > 1.5
+
+Ensures participation behind move.
+
+7️⃣ Entry Logic
+
+When all regime filters pass AND acceleration trigger fires:
+
+Direction Determination
+
+If:
+
+Acceleration positive
+
+Price above VWAP
+
+→ Buy ATM Call
+
+If:
+
+Acceleration negative
+
+Price below VWAP
+
+→ Buy ATM Put
+
+If direction unclear:
+→ Buy ATM Straddle or skip trade
+
+8️⃣ Position Structure
+Greek	Exposure
+Gamma	Long
+Vega	Long
+Theta	Short
+Delta	Directional post-entry
+
+Position size:
+Fixed % risk (0.25–0.5% capital per trade)
+
+9️⃣ Exit Rules
+Profit Exit
+
+Delta reaches 0.70–0.75
+OR
+
+Option price increases 40–80%
+
+Failure Exit
+
+Acceleration fades
+
+Price re-enters consolidation
+
+20–30 minute time stop
+
+Hard Exit
+
+No trade lasts beyond 90 minutes
+
+No positions after 2:45 PM
+
+🔟 Risk Management
+Per Trade Risk:
+
+0.25–0.5% of capital
+
+Max Concurrent Trades:
+
+2
+
+Daily Max Loss:
+
+1.5% capital
+
+No Averaging Down
+No Revenge Trading
+No Re-entry on same failed signal
+1️⃣1️⃣ Expected Trade Behavior
+Scenario	Outcome
+Quiet day	0 trades
+Choppy day	Small losses
+Trend day	1–2 strong wins
+Vol expansion day	Large convex payout
+
+Strategy profits from:
+Few large expansions
+
+Loses small during:
+False starts
+
+1️⃣2️⃣ Failure Modes
+
+Low-liquidity fake breakouts
+
+Microstructure noise during expiry
+
+IV crush after small move
+
+High-RV late entries
+
+Excessive threshold optimization
+
+All are acceptable risks.
+
+1️⃣3️⃣ Strategy Advantages
+
+Defined risk
+
+Convex payoff
+
+Non-linear return distribution
+
+Strong portfolio complement to theta
+
+1️⃣4️⃣ Strategy Limitations
+
+Emotionally difficult (many small losses)
+
+Sparse signals
+
+Not income generating
+
+Requires discipline
+
+1️⃣5️⃣ Example Trade
+
+Date: Hypothetical Expansion Day
+Time: 11:20 AM
+
+Filters:
+
+Gamma percentile = 82
+
+RV_short < RV_long
+
+IV percentile = 31
+
+Acceleration Z = +2.6
+Price above VWAP
+
+Trade:
+Buy NIFTY 22,000 CE @ ₹105
+
+After 15 minutes:
+Delta = 0.74
+Option price = ₹170
+
+Exit:
+Sell @ ₹170
+Profit = ₹65 per lot
+
+
